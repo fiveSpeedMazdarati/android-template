@@ -3,7 +3,6 @@ package com.softwareofnote.templates.ui.auth
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.softwareofnote.templates.data.manager.SessionManager
-import com.softwareofnote.templates.data.model.User
 import com.softwareofnote.templates.data.repository.AuthRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,15 +26,9 @@ class AuthViewModel @Inject constructor(
 
     fun checkAuthStatus() {
         viewModelScope.launch {
-            if (sessionManager.validateSession()) {
-                // Session is valid, try to get user info
-                val userId = sessionManager.getUserId()
-                if (userId != null) {
-                    // You might want to fetch fresh user data here
-                    _authState.value = AuthState.Authenticated(User(userId, "User", "user@example.com", token = "token_from_api"))
-                } else {
-                    _authState.value = AuthState.Unauthenticated
-                }
+            val user = authRepository.getCurrentUser()
+            if (user != null && sessionManager.validateSession()) {
+                _authState.value = AuthState.Authenticated(user)
             } else {
                 _authState.value = AuthState.Unauthenticated
             }
@@ -48,7 +41,6 @@ class AuthViewModel @Inject constructor(
             try {
                 val result = authRepository.login(email, password)
                 result.onSuccess { user ->
-                    // Assuming the API returns a token, adjust based on your actual response
                     sessionManager.saveSession(user.id, user.token)
                     _authState.value = AuthState.Authenticated(user)
                 }.onFailure { exception ->
@@ -57,6 +49,25 @@ class AuthViewModel @Inject constructor(
                 }
             } catch (e: Exception) {
                 _authState.value = AuthState.Error(e.message ?: "Login failed")
+                sessionManager.clearSession()
+            }
+        }
+    }
+
+    fun signup(email: String, password: String) {
+        viewModelScope.launch {
+            _authState.value = AuthState.Loading
+            try {
+                val result = authRepository.signup(email, password)
+                result.onSuccess { user ->
+                    sessionManager.saveSession(user.id, user.token)
+                    _authState.value = AuthState.Authenticated(user)
+                }.onFailure { exception ->
+                    _authState.value = AuthState.Error(exception.message ?: "Signup failed")
+                    sessionManager.clearSession()
+                }
+            } catch (e: Exception) {
+                _authState.value = AuthState.Error(e.message ?: "Signup failed")
                 sessionManager.clearSession()
             }
         }

@@ -16,8 +16,9 @@ fun LoginScreen(
     onLoginSuccess: () -> Unit,
     viewModel: AuthViewModel = hiltViewModel()
 ) {
-    var username by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var isSignUp by remember { mutableStateOf(false) }
     val uiState by viewModel.authState.collectAsState()
 
     LaunchedEffect(uiState) {
@@ -34,17 +35,18 @@ fun LoginScreen(
         verticalArrangement = Arrangement.Center
     ) {
         Text(
-            text = "Welcome to Templates App",
+            text = if (isSignUp) "Create Account" else "Welcome to Templates App",
             style = MaterialTheme.typography.headlineMedium,
             modifier = Modifier.padding(bottom = 32.dp)
         )
 
         OutlinedTextField(
-            value = username,
-            onValueChange = { username = it },
-            label = { Text("Username") },
+            value = email,
+            onValueChange = { email = it },
+            label = { Text("Email") },
             modifier = Modifier.fillMaxWidth(),
-            singleLine = true
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email)
         )
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -65,11 +67,21 @@ fun LoginScreen(
             CircularProgressIndicator()
         } else {
             Button(
-                onClick = { viewModel.login(username, password) },
+                onClick = {
+                    if (isSignUp) {
+                        viewModel.signup(email, password)
+                    } else {
+                        viewModel.login(email, password)
+                    }
+                },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = username.isNotEmpty() && password.isNotEmpty()
+                enabled = email.isNotEmpty() && password.isNotEmpty()
             ) {
-                Text("Login")
+                Text(if (isSignUp) "Sign Up" else "Login")
+            }
+
+            TextButton(onClick = { isSignUp = !isSignUp }) {
+                Text(if (isSignUp) "Already have an account? Login" else "Don't have an account? Sign Up")
             }
         }
 
